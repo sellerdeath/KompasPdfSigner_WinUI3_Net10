@@ -101,6 +101,8 @@ namespace KompasPdfSigner.Services
 
             if (settings.Profiles == null)
                 settings.Profiles = new List<SignerProfile>();
+            if (settings.TopLeftStamp == null)
+                settings.TopLeftStamp = new TopLeftStampConfig();
         }
     }
 }

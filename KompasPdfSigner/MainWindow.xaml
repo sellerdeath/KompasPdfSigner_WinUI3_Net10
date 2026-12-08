@@ -237,6 +237,99 @@
                                               ToolTipService.ToolTip="Аккуратно очищает внутреннюю область заполняемой ячейки перед записью нового текста, не задевая линии рамки штампа"/>
                                 </StackPanel>
                             </Border>
+
+                            <!-- Дополнительный штамп / картинка от верхнего левого угла листа (чертежи и спецификации) -->
+                            <Border Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="10,8">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox x:Name="ChkTopLeftStamp"
+                                                  Content="Штамп от верхнего левого угла (чертежи и СП)"
+                                                  IsThreeState="False"
+                                                  IsChecked="False"
+                                                  Click="ChkTopLeftStamp_Click"/>
+                                        <Border x:Name="TopLeftPreviewBorder"
+                                                Grid.Column="1"
+                                                Width="74" Height="28"
+                                                CornerRadius="4"
+                                                BorderThickness="1"
+                                                Padding="2"
+                                                Background="{ThemeResource SignPreviewBgBrush}"
+                                                BorderBrush="{ThemeResource DialogSurfaceBorderBrush}">
+                                            <Image x:Name="ImgTopLeftPreview" Stretch="Uniform"/>
+                                        </Border>
+                                    </Grid>
+
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="TxtTopLeftImagePath"
+                                                 PlaceholderText="Выберите PNG/JPG штампа (без рамки и фона)..."
+                                                 IsReadOnly="True"/>
+                                        <Button x:Name="BtnPickTopLeftImage"
+                                                Grid.Column="1"
+                                                Content="Картинка..."
+                                                Click="BtnPickTopLeftImage_Click"/>
+                                        <Button x:Name="BtnClearTopLeftImage"
+                                                Grid.Column="2"
+                                                Content="×"
+                                                Width="32"
+                                                ToolTipService.ToolTip="Очистить картинку"
+                                                Click="BtnClearTopLeftImage_Click"/>
+                                    </Grid>
+
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <NumberBox x:Name="NumTopLeftX"
+                                                   Grid.Column="0"
+                                                   Header="Отступ X (мм):"
+                                                   Value="90"
+                                                   Minimum="0"
+                                                   Maximum="1200"
+                                                   SmallChange="1"
+                                                   SpinButtonPlacementMode="Compact"/>
+                                        <NumberBox x:Name="NumTopLeftY"
+                                                   Grid.Column="1"
+                                                   Header="Отступ Y (мм):"
+                                                   Value="6"
+                                                   Minimum="0"
+                                                   Maximum="1200"
+                                                   SmallChange="1"
+                                                   SpinButtonPlacementMode="Compact"/>
+                                        <NumberBox x:Name="NumTopLeftW"
+                                                   Grid.Column="2"
+                                                   Header="Ширина (мм):"
+                                                   Value="70"
+                                                   Minimum="5"
+                                                   Maximum="500"
+                                                   SmallChange="1"
+                                                   SpinButtonPlacementMode="Compact"/>
+                                        <NumberBox x:Name="NumTopLeftH"
+                                                   Grid.Column="3"
+                                                   Header="Высота (мм):"
+                                                   Value="25"
+                                                   Minimum="5"
+                                                   Maximum="500"
+                                                   SmallChange="1"
+                                                   SpinButtonPlacementMode="Compact"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </Border>

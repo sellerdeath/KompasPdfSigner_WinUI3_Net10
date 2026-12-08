@@ -219,6 +219,80 @@ namespace KompasPdfSigner
             SaveCurrentUserSettings();
         }
 
+        private void ChkTopLeftStamp_Click(object sender, RoutedEventArgs e)
+        {
+            UpdateTopLeftControlsState();
+            if (_isInitialized)
+                SaveCurrentUserSettings();
+        }
+
+        private void UpdateTopLeftControlsState(bool isBusy = false)
+        {
+            bool enabled = !isBusy && ChkTopLeftStamp.IsChecked == true;
+            ChkTopLeftStamp.IsEnabled = !isBusy;
+            TxtTopLeftImagePath.IsEnabled = enabled;
+            BtnPickTopLeftImage.IsEnabled = enabled;
+            BtnClearTopLeftImage.IsEnabled = enabled;
+            NumTopLeftX.IsEnabled = enabled;
+            NumTopLeftY.IsEnabled = enabled;
+            NumTopLeftW.IsEnabled = enabled;
+            NumTopLeftH.IsEnabled = enabled;
+            TopLeftPreviewBorder.Opacity = enabled ? 1.0 : 0.45;
+        }
+
+        private void UpdateTopLeftPreview(string imagePath)
+        {
+            TxtTopLeftImagePath.Text = imagePath ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(imagePath) && File.Exists(imagePath))
+            {
+                try
+                {
+                    var bmp = new BitmapImage();
+                    bmp.UriSource = new Uri(imagePath);
+                    ImgTopLeftPreview.Source = bmp;
+                    return;
+                }
+                catch { }
+            }
+            ImgTopLeftPreview.Source = null;
+        }
+
+        private async void BtnPickTopLeftImage_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var picker = new FileOpenPicker
+                {
+                    SuggestedStartLocation = PickerLocationId.PicturesLibrary
+                };
+                picker.FileTypeFilter.Add(".png");
+                picker.FileTypeFilter.Add(".jpg");
+                picker.FileTypeFilter.Add(".jpeg");
+                InitializeWithWindow.Initialize(picker, _hwnd);
+
+                var file = await picker.PickSingleFileAsync();
+                if (file != null)
+                {
+                    _settings.TopLeftStamp ??= new TopLeftStampConfig();
+                    _settings.TopLeftStamp.ImagePath = file.Path;
+                    UpdateTopLeftPreview(file.Path);
+                    SaveCurrentUserSettings();
+                }
+            }
+            catch (Exception ex)
+            {
+                await ShowSimpleMessageAsync("Ошибка выбора изображения", ex.Message);
+            }
+        }
+
+        private void BtnClearTopLeftImage_Click(object sender, RoutedEventArgs e)
+        {
+            _settings.TopLeftStamp ??= new TopLeftStampConfig();
+            _settings.TopLeftStamp.ImagePath = string.Empty;
+            UpdateTopLeftPreview(string.Empty);
+            SaveCurrentUserSettings();
+        }
+
         private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
         {
             if (args.WindowActivationState != WindowActivationState.Deactivated)
@@ -671,6 +745,15 @@ namespace KompasPdfSigner
             if (!string.IsNullOrWhiteSpace(_settings.LastOutputFolder))
                 TxtOutputFolder.Text = _settings.LastOutputFolder;
 
+            var tl = _settings.TopLeftStamp ?? new TopLeftStampConfig();
+            ChkTopLeftStamp.IsChecked = tl.IsEnabled;
+            NumTopLeftX.Value = tl.LeftMm;
+            NumTopLeftY.Value = tl.TopMm;
+            NumTopLeftW.Value = tl.WidthMm;
+            NumTopLeftH.Value = tl.HeightMm;
+            UpdateTopLeftPreview(tl.ImagePath);
+            UpdateTopLeftControlsState();
+
             BuildSignerRowsUi(_settings.CurrentRows);
             RefreshProfileCombo(_settings.SelectedProfileName);
         }
@@ -691,7 +774,18 @@ namespace KompasPdfSigner
             _settings.ThemeModeIndex = (int)_currentThemePref;
             _settings.EnableNotifications = _enableNotifications;
             _settings.CurrentRows = _rowControls.Select(c => c.Model.Clone()).ToList();
+            _settings.TopLeftStamp = BuildTopLeftStampConfig();
         }
+
+        private TopLeftStampConfig BuildTopLeftStampConfig() => new TopLeftStampConfig
+        {
+            IsEnabled = ChkTopLeftStamp.IsChecked == true,
+            ImagePath = TxtTopLeftImagePath.Text?.Trim() ?? string.Empty,
+            LeftMm = double.IsFinite(NumTopLeftX.Value) ? NumTopLeftX.Value : 90.0,
+            TopMm = double.IsFinite(NumTopLeftY.Value) ? NumTopLeftY.Value : 6.0,
+            WidthMm = double.IsFinite(NumTopLeftW.Value) ? NumTopLeftW.Value : 70.0,
+            HeightMm = double.IsFinite(NumTopLeftH.Value) ? NumTopLeftH.Value : 25.0
+        };
 
         private void SaveCurrentUserSettings()
         {
@@ -719,7 +813,8 @@ namespace KompasPdfSigner
             FontChoice = (StampFontChoice)Math.Clamp(CmbFont.SelectedIndex, 0, 2),
             WhiteoutBeforeWrite = ChkWhiteout.IsChecked == true,
             OffsetXMm = double.IsFinite(NumOffsetX.Value) ? NumOffsetX.Value : 0.0,
-            OffsetYMm = double.IsFinite(NumOffsetY.Value) ? NumOffsetY.Value : 0.0
+            OffsetYMm = double.IsFinite(NumOffsetY.Value) ? NumOffsetY.Value : 0.0,
+            TopLeftStamp = BuildTopLeftStampConfig()
         };
 
         private async void BtnBrowseSource_Click(object sender, RoutedEventArgs e)
@@ -980,7 +1075,12 @@ namespace KompasPdfSigner
             SaveCurrentUserSettings();
 
             PdfStampSettings pdfSettings = BuildPdfStampSettings();
-            bool hasAnyData = pdfSettings.Rows.Any(r =>
+            bool hasTopLeftData = pdfSettings.TopLeftStamp != null &&
+                pdfSettings.TopLeftStamp.IsEnabled &&
+                !string.IsNullOrWhiteSpace(pdfSettings.TopLeftStamp.ImagePath) &&
+                File.Exists(pdfSettings.TopLeftStamp.ImagePath);
+
+            bool hasAnyData = hasTopLeftData || pdfSettings.Rows.Any(r =>
                 r.IsEnabled &&
                 (!string.IsNullOrWhiteSpace(r.Fio) ||
                  !string.IsNullOrWhiteSpace(r.DateText) ||
@@ -1311,6 +1411,7 @@ namespace KompasPdfSigner
             NumOffsetX.IsEnabled = !isBusy;
             NumOffsetY.IsEnabled = !isBusy;
             ChkWhiteout.IsEnabled = !isBusy;
+            UpdateTopLeftControlsState(isBusy);
 
             foreach (var ctrl in _rowControls)
             {
@@ -1510,7 +1611,7 @@ namespace KompasPdfSigner
         private async Task ShowAboutDialogAsync()
         {
             var asm = Assembly.GetExecutingAssembly();
-            string version = asm.GetName().Version?.ToString(3) ?? "1.0.4";
+            string version = asm.GetName().Version?.ToString(3) ?? "1.0.6";
             string author = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "Author")?.Value ?? "Пирогов Е.М.";
             string copyright = asm.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? $"Copyright © 2026 {author}";
             string license = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "License")?.Value ?? "PolyForm Noncommercial 1.0.0";

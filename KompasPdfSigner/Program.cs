@@ -121,7 +121,8 @@ namespace KompasPdfSigner
                 FontChoice = (StampFontChoice)Math.Clamp(settings.FontChoiceIndex, 0, 2),
                 WhiteoutBeforeWrite = settings.WhiteoutBeforeWrite,
                 OffsetXMm = settings.OffsetXMm,
-                OffsetYMm = settings.OffsetYMm
+                OffsetYMm = settings.OffsetYMm,
+                TopLeftStamp = settings.TopLeftStamp?.Clone() ?? new TopLeftStampConfig()
             };
 
             var searchOpt = includeSubfolders ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;

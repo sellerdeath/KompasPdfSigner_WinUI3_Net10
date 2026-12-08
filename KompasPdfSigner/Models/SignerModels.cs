@@ -94,6 +94,29 @@ namespace KompasPdfSigner.Models
         public List<StampRowConfig> Rows { get; set; } = new List<StampRowConfig>();
     }
 
+    /// <summary>
+    /// Дополнительный штамп/картинка от верхнего левого угла листа (для чертежей и спецификаций, без рамки и белой подложки).
+    /// </summary>
+    public sealed class TopLeftStampConfig
+    {
+        public bool IsEnabled { get; set; } = false;
+        public string ImagePath { get; set; } = string.Empty;
+        public double LeftMm { get; set; } = 90.0;
+        public double TopMm { get; set; } = 6.0;
+        public double WidthMm { get; set; } = 70.0;
+        public double HeightMm { get; set; } = 25.0;
+
+        public TopLeftStampConfig Clone() => new TopLeftStampConfig
+        {
+            IsEnabled = IsEnabled,
+            ImagePath = ImagePath,
+            LeftMm = LeftMm,
+            TopMm = TopMm,
+            WidthMm = WidthMm,
+            HeightMm = HeightMm
+        };
+    }
+
     public sealed class PdfStampSettings
     {
         public List<StampRowConfig> Rows { get; set; } = new List<StampRowConfig>();
@@ -101,6 +124,7 @@ namespace KompasPdfSigner.Models
         public bool WhiteoutBeforeWrite { get; set; } = true;
         public double OffsetXMm { get; set; } = 0.0;
         public double OffsetYMm { get; set; } = 0.0;
+        public TopLeftStampConfig TopLeftStamp { get; set; } = new TopLeftStampConfig();
     }
 
     public sealed class AppSettings
@@ -121,6 +145,7 @@ namespace KompasPdfSigner.Models
         public string SelectedProfileName { get; set; } = "По умолчанию";
         public List<StampRowConfig> CurrentRows { get; set; } = CreateDefaultRows();
         public List<SignerProfile> Profiles { get; set; } = new List<SignerProfile>();
+        public TopLeftStampConfig TopLeftStamp { get; set; } = new TopLeftStampConfig();
 
         public static List<StampRowConfig> CreateDefaultRows()
         {

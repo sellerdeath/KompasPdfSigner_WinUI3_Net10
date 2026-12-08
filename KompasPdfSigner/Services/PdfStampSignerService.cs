@@ -279,8 +279,54 @@ namespace KompasPdfSigner.Services
                 filledRows++;
             }
 
+            // Дополнительный штамп / картинка от верхнего левого угла листа (наносится и на чертежи, и на спецификации без рамки и белой подложки)
+            if (DrawTopLeftStamp(gfx, settings.TopLeftStamp))
+            {
+                signsPlaced++;
+            }
+
             gfx.Restore(rootState);
             return (sheetInfo, filledRows, signsPlaced);
+        }
+
+        private static bool DrawTopLeftStamp(
+            XGraphics gfx,
+            TopLeftStampConfig stamp)
+        {
+            if (stamp == null || !stamp.IsEnabled)
+                return false;
+
+            if (stamp.WidthMm <= 0.5 || stamp.HeightMm <= 0.5)
+                return false;
+
+            string imgPath = stamp.ImagePath?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(imgPath) || !File.Exists(imgPath))
+                return false;
+
+            using XImage img = XImage.FromFile(imgPath);
+            if (img.PixelWidth <= 0 || img.PixelHeight <= 0)
+                return false;
+
+            double imgAspect = (double)img.PixelWidth / img.PixelHeight;
+            double boxAspect = stamp.WidthMm / stamp.HeightMm;
+
+            double drawWMm, drawHMm;
+            if (imgAspect >= boxAspect)
+            {
+                drawWMm = stamp.WidthMm;
+                drawHMm = stamp.WidthMm / imgAspect;
+            }
+            else
+            {
+                drawHMm = stamp.HeightMm;
+                drawWMm = stamp.HeightMm * imgAspect;
+            }
+
+            double drawXMm = stamp.LeftMm + (stamp.WidthMm - drawWMm) / 2.0;
+            double drawYMm = stamp.TopMm + (stamp.HeightMm - drawHMm) / 2.0;
+            gfx.DrawImage(img, drawXMm * MmToPt, drawYMm * MmToPt, drawWMm * MmToPt, drawHMm * MmToPt);
+
+            return true;
         }
 
         private static void DrawWhiteoutCell(
