@@ -1510,7 +1510,7 @@ namespace KompasPdfSigner
         private async Task ShowAboutDialogAsync()
         {
             var asm = Assembly.GetExecutingAssembly();
-            string version = asm.GetName().Version?.ToString(3) ?? "1.0.3";
+            string version = asm.GetName().Version?.ToString(3) ?? "1.0.4";
             string author = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "Author")?.Value ?? "Пирогов Е.М.";
             string copyright = asm.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? $"Copyright © 2026 {author}";
             string license = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "License")?.Value ?? "PolyForm Noncommercial 1.0.0";

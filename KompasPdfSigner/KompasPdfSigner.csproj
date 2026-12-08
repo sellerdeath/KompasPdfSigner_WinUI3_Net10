@@ -16,7 +16,7 @@
     <Title>КОМПАС-3D v23: Пакетный экспорт в PDF и заполнение штампа</Title>
     <Company>Internal Engineering Tools</Company>
     <Product>KompasPdfSigner</Product>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <Authors>Пирогов Е.М.</Authors>
     <Copyright>Copyright © 2026 Пирогов Е.М.</Copyright>
     <ApplicationIcon>Assets\AppLogo.ico</ApplicationIcon>

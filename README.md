@@ -1,4 +1,4 @@
-# KompasPdfSigner (v1.0.3 — WinUI 3 / .NET 10)
+# KompasPdfSigner (v1.0.4 — WinUI 3 / .NET 10)
 
 Настольное Windows-приложение на **WinUI 3 (.NET 10, x64)** для пакетного экспорта чертежей (`*.cdw` любых форматов) и спецификаций (`*.spw`) **КОМПАС-3D v23** в PDF с последующим автоматическим заполнением основной надписи по ГОСТ 2.104 (ФИО, даты и прозрачные PNG-факсимиле). Также поддерживает прямую маркировку уже готовых `*.pdf` без запуска КОМПАС-3D.
 
@@ -20,7 +20,13 @@
 - `Kompas6API5.dll`
 - `Kompas6Constants.dll`
 
-Откройте `KompasPdfSigner.sln` в Visual Studio (платформа `x64`) или соберите автономный одиночный `.exe` скриптом `publish_single_standalone.cmd`.
+Откройте `KompasPdfSigner.sln` в Visual Studio (платформа `x64`) или выполните публикацию одним из готовых скриптов:
+
+- **`publish_folder_standalone.cmd`** (`Folder-SelfContained-x64`) — **рекомендуется для рабочих ПК без прав администратора**: включает .NET 10 и Windows App Runtime, не распаковывает нативные `.dll` во временную папку `%TEMP%` и не требует установки рантаймов.
+- **`publish_single_standalone.cmd`** (`SingleFile-SelfContained-x64`) — один автономный `.exe` (распаковывает нативные библиотеки в `%TEMP%`; может блокироваться политиками AppLocker/SRP на ПК без прав администратора).
+- **`publish_folder_fx.cmd`** (`Folder-FrameworkDependent-x64`) — компактная сборка при наличии установленных в системе .NET 10 Desktop Runtime (x64) и Windows App Runtime 1.8.
+
+При сбое инициализации диагностика записывается в `%LOCALAPPDATA%\KompasPdfSigner\startup_error.log`.
 
 ## Консольный режим (CLI)
 

@@ -13,9 +13,6 @@ namespace KompasPdfSigner
 {
     public static class Program
     {
-        [DllImport("Microsoft.ui.xaml.dll")]
-        private static extern void XamlCheckProcessRequirements();
-
         [STAThread]
         public static void Main(string[] args)
         {
@@ -28,18 +25,34 @@ namespace KompasPdfSigner
 
             try
             {
-                XamlCheckProcessRequirements();
+                WinRT.ComWrappersSupport.InitializeComWrappers();
+
+                Application.Start(_ =>
+                {
+                    var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+                    SynchronizationContext.SetSynchronizationContext(context);
+                    new App();
+                });
+            }
+            catch (Exception ex)
+            {
+                WriteStartupErrorLog(ex);
+            }
+        }
+
+        private static void WriteStartupErrorLog(Exception ex)
+        {
+            try
+            {
+                string dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "KompasPdfSigner");
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(
+                    Path.Combine(dir, "startup_error.log"),
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Ошибка запуска KompasPdfSigner:{Environment.NewLine}{ex}{Environment.NewLine}");
             }
             catch { }
-
-            WinRT.ComWrappersSupport.InitializeComWrappers();
-
-            Application.Start(_ =>
-            {
-                var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
-                SynchronizationContext.SetSynchronizationContext(context);
-                new App();
-            });
         }
 
         private static void RunCommandLineMode(string[] args)
