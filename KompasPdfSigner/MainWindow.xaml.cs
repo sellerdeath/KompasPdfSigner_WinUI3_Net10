@@ -202,12 +202,20 @@ namespace KompasPdfSigner
             SaveCurrentUserSettings();
         }
 
-        private void ChkNotifications_Toggled(object sender, RoutedEventArgs e)
+        private void ChkNotifications_Click(object sender, RoutedEventArgs e)
         {
             if (!_isInitialized)
                 return;
 
             _enableNotifications = ChkNotifications.IsChecked == true;
+            SaveCurrentUserSettings();
+        }
+
+        private void ChkWhiteout_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_isInitialized)
+                return;
+
             SaveCurrentUserSettings();
         }
 
@@ -301,6 +309,7 @@ namespace KompasPdfSigner
                 var chk = new CheckBox
                 {
                     Content = row.RoleLabel,
+                    IsThreeState = false,
                     IsChecked = row.IsEnabled,
                     MinWidth = 0,
                     VerticalAlignment = VerticalAlignment.Center
@@ -395,8 +404,13 @@ namespace KompasPdfSigner
                 UpdateRowEnabledVisual(ctrl);
                 UpdateRowPreview(ctrl);
 
-                chk.Checked += (s, e) => { ctrl.Model.IsEnabled = true; UpdateRowEnabledVisual(ctrl); };
-                chk.Unchecked += (s, e) => { ctrl.Model.IsEnabled = false; UpdateRowEnabledVisual(ctrl); };
+                chk.Click += (s, e) =>
+                {
+                    ctrl.Model.IsEnabled = chk.IsChecked == true;
+                    UpdateRowEnabledVisual(ctrl);
+                    if (_isInitialized)
+                        SaveCurrentUserSettings();
+                };
                 txtFio.TextChanged += (s, e) => ctrl.Model.Fio = txtFio.Text?.Trim() ?? string.Empty;
                 txtDate.TextChanged += (s, e) => ctrl.Model.DateText = txtDate.Text?.Trim() ?? string.Empty;
 
@@ -757,9 +771,13 @@ namespace KompasPdfSigner
             if (_isInitialized) ScheduleFileListScan(0);
         }
 
-        private void ChkSubfolders_Toggled(object sender, RoutedEventArgs e)
+        private void ChkSubfolders_Click(object sender, RoutedEventArgs e)
         {
-            if (_isInitialized) ScheduleFileListScan(0);
+            if (!_isInitialized)
+                return;
+
+            SaveCurrentUserSettings();
+            ScheduleFileListScan(0);
         }
 
         private async void ScheduleFileListScan(int debounceMs)
@@ -1345,14 +1363,16 @@ namespace KompasPdfSigner
 
         private async Task<ContentDialogResult> ShowDialogSerializedAsync(Func<ContentDialog> factory)
         {
-            if (_isClosed || RootGrid.XamlRoot == null)
+            if (_isClosed || RootGrid.XamlRoot == null || !RootGrid.XamlRoot.IsHostVisible)
                 return ContentDialogResult.None;
 
             await _dialogLock.WaitAsync();
             try
             {
-                if (_isClosed || RootGrid.XamlRoot == null)
+                if (_isClosed || RootGrid.XamlRoot == null || !RootGrid.XamlRoot.IsHostVisible)
                     return ContentDialogResult.None;
+
+                try { Activate(); } catch { }
 
                 ContentDialog dialog = factory();
                 dialog.XamlRoot = RootGrid.XamlRoot;
@@ -1490,7 +1510,7 @@ namespace KompasPdfSigner
         private async Task ShowAboutDialogAsync()
         {
             var asm = Assembly.GetExecutingAssembly();
-            string version = asm.GetName().Version?.ToString(3) ?? "1.0.2";
+            string version = asm.GetName().Version?.ToString(3) ?? "1.0.3";
             string author = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "Author")?.Value ?? "Пирогов Е.М.";
             string copyright = asm.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? $"Copyright © 2026 {author}";
             string license = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "License")?.Value ?? "PolyForm Noncommercial 1.0.0";

@@ -5,7 +5,6 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading;
 using Kompas6API5;
 using KompasAPI7;
 using Kompas6Constants;

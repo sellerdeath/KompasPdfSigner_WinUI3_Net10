@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-echo Публикация KompasPdfSigner 1.0.2 (WinUI 3 + .NET 10, компактная папка)...
+echo Публикация KompasPdfSigner 1.0.3 (WinUI 3 + .NET 10, компактная папка)...
 dotnet publish "%~dp0KompasPdfSigner\KompasPdfSigner.csproj" -p:PublishProfile=Folder-FrameworkDependent-x64
 if %ERRORLEVEL% neq 0 (
     echo.
