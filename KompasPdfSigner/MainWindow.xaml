@@ -1,0 +1,532 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="KompasPdfSigner.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:KompasPdfSigner.Models"
+    Title="KompasPdfSigner — Пакетный экспорт в PDF и заполнение штампа">
+
+    <Grid x:Name="RootGrid" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="36"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Нативная область заголовка -->
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="14,0,140,0" Background="Transparent">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Image Source="ms-appx:///Assets/AppLogo.png" Width="16" Height="16"/>
+                <TextBlock Text="KompasPdfSigner — Экспорт чертежей и спецификаций КОМПАС-3D в PDF с заполнением штампа"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Основной контент -->
+        <Grid Grid.Row="1" Padding="14,4,14,14" RowSpacing="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Шапка с логотипом и переключателем темы -->
+            <Border Grid.Row="0"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14,9">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Image Grid.Column="0"
+                           Source="ms-appx:///Assets/AppLogo.png"
+                           Width="38" Height="38"
+                           VerticalAlignment="Center"/>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="KompasPdfSigner"
+                                   Style="{StaticResource SubtitleTextBlockStyle}"/>
+                        <TextBlock Text="Экспорт *.cdw и *.spw в PDF + пакетная простановка ФИО, дат и PNG-факсимиле (ГОСТ 2.104, Форма 1 и Форма 2)"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="Тема:"
+                                   VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        <ComboBox x:Name="CmbTheme"
+                                  Width="150"
+                                  SelectedIndex="0"
+                                  SelectionChanged="CmbTheme_SelectionChanged">
+                            <ComboBoxItem>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE771;" FontSize="14"/>
+                                    <TextBlock Text="Системная"/>
+                                </StackPanel>
+                            </ComboBoxItem>
+                            <ComboBoxItem>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE706;" FontSize="14"/>
+                                    <TextBlock Text="Светлая"/>
+                                </StackPanel>
+                            </ComboBoxItem>
+                            <ComboBoxItem>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE708;" FontSize="14"/>
+                                    <TextBlock Text="Тёмная"/>
+                                </StackPanel>
+                            </ComboBoxItem>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Двухколоночная рабочая область -->
+            <Grid Grid.Row="1" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.15*" MinWidth="540"/>
+                    <ColumnDefinition Width="1.0*" MinWidth="440"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- ЛЕВАЯ КОЛОНКА: Шаг 1 — Подписанты, даты, факсимиле и настройки штампа -->
+                <Border Grid.Column="0"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="14,12">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="1. Подписанты, даты и факсимиле (штамп)"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           VerticalAlignment="Center"/>
+                                <Button x:Name="BtnTestPdf"
+                                        Grid.Column="1"
+                                        Content="Тестовый PDF..."
+                                        Padding="10,4"
+                                        ToolTipService.ToolTip="Сформировать тестовый 2-страничный PDF (Форма 1 и Форма 2) и открыть для проверки расположения текста и подписей"
+                                        Click="BtnTestPdf_Click"/>
+                            </Grid>
+
+                            <!-- Панель профилей и общей даты -->
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="CmbProfile"
+                                          Header="Профиль подписантов:"
+                                          HorizontalAlignment="Stretch"
+                                          SelectionChanged="CmbProfile_SelectionChanged"/>
+                                <Button x:Name="BtnSaveProfile"
+                                        Grid.Column="1"
+                                        Content="Сохранить..."
+                                        VerticalAlignment="Bottom"
+                                        Click="BtnSaveProfile_Click"/>
+                                <Button x:Name="BtnDeleteProfile"
+                                        Grid.Column="2"
+                                        Content="Удалить"
+                                        VerticalAlignment="Bottom"
+                                        Click="BtnDeleteProfile_Click"/>
+                            </Grid>
+
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="TxtBulkDate"
+                                         PlaceholderText="дд.мм.гг"
+                                         ToolTipService.ToolTip="Короткий формат даты (например, 07.12.26) — оптимален для графы шириной 10 мм"/>
+                                <Button x:Name="BtnApplyDateAll"
+                                        Grid.Column="1"
+                                        Content="Подставить дату всем"
+                                        Click="BtnApplyDateAll_Click"/>
+                                <Button x:Name="BtnTodayDate"
+                                        Grid.Column="2"
+                                        Content="Сегодня"
+                                        Click="BtnTodayDate_Click"/>
+                            </Grid>
+
+                            <!-- Заголовки таблицы строк штампа -->
+                            <Grid ColumnSpacing="6" Margin="0,2,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="82"/>
+                                    <ColumnDefinition Width="124"/>
+                                    <ColumnDefinition Width="58"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Строка" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Grid.Column="1" Text="Фамилия / ФИО" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Grid.Column="2" Text="Дата" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Grid.Column="3" Text="Факсимиле (PNG)" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Grid.Column="4" Text="Превью" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
+                            </Grid>
+
+                            <!-- Контейнер из 6 строк основной надписи (формируется в code-behind) -->
+                            <StackPanel x:Name="SignerRowsPanel" Spacing="6"/>
+
+                            <TextBlock Text="Примечание: строка «Т. контр.» наносится только на чертежи (Форма 1) и автоматически пропускается в спецификациях (Форма 2)."
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap"/>
+
+                            <!-- Тонкие параметры отрисовки в PDF -->
+                            <Border Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="10,8">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="92"/>
+                                            <ColumnDefinition Width="92"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <ComboBox x:Name="CmbFont"
+                                                  Header="Шрифт в PDF:"
+                                                  HorizontalAlignment="Stretch"
+                                                  SelectedIndex="0">
+                                            <ComboBoxItem Content="GOST type A (автопоиск Windows/КОМПАС)"/>
+                                            <ComboBoxItem Content="Arial курсив"/>
+                                            <ComboBoxItem Content="Arial обычный"/>
+                                        </ComboBox>
+
+                                        <NumberBox x:Name="NumOffsetX"
+                                                   Grid.Column="1"
+                                                   Header="Смещ. X (мм):"
+                                                   Value="0"
+                                                   Minimum="-20"
+                                                   Maximum="20"
+                                                   SmallChange="0.5"
+                                                   SpinButtonPlacementMode="Compact"/>
+
+                                        <NumberBox x:Name="NumOffsetY"
+                                                   Grid.Column="2"
+                                                   Header="Смещ. Y (мм):"
+                                                   Value="0"
+                                                   Minimum="-20"
+                                                   Maximum="20"
+                                                   SmallChange="0.5"
+                                                   SpinButtonPlacementMode="Compact"/>
+                                    </Grid>
+
+                                    <CheckBox x:Name="ChkWhiteout"
+                                              Content="Перекрывать старый текст в ячейках ФИО / Подп. / Дата белой подложкой"
+                                              IsChecked="True"
+                                              ToolTipService.ToolTip="Аккуратно очищает внутреннюю область заполняемой ячейки перед записью нового текста, не задевая линии рамки штампа"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- ПРАВАЯ КОЛОНКА: Шаг 2 (Папки и файлы) + Шаг 3 (Прогресс и журнал) -->
+                <Grid Grid.Column="1" RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Шаг 2: Папка с файлами и вывод -->
+                    <Border Grid.Row="0"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,12">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="2. Папка с документами и каталог вывода PDF"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}"/>
+
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Исходная папка (*.cdw, *.spw, *.pdf):"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="104"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="TxtSourceFolder"
+                                             PlaceholderText="Выберите папку с чертежами и спецификациями..."
+                                             TextChanged="TxtSourceFolder_TextChanged"/>
+                                    <Button x:Name="BtnBrowseSource"
+                                            Grid.Column="1"
+                                            Content="Обзор..."
+                                            HorizontalAlignment="Stretch"
+                                            Click="BtnBrowseSource_Click"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Папка сохранения подписанных PDF (исходники КОМПАС не изменяются):"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="104"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="TxtOutputFolder"
+                                             PlaceholderText="Папка для готовых PDF..."/>
+                                    <Button x:Name="BtnBrowseOutput"
+                                            Grid.Column="1"
+                                            Content="Обзор..."
+                                            HorizontalAlignment="Stretch"
+                                            Click="BtnBrowseOutput_Click"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <ComboBox x:Name="CmbFileFilter"
+                                          Header="Типы файлов:"
+                                          HorizontalAlignment="Stretch"
+                                          SelectedIndex="0"
+                                          SelectionChanged="CmbFileFilter_SelectionChanged">
+                                    <ComboBoxItem Content="Все (*.cdw, *.spw, *.pdf)"/>
+                                    <ComboBoxItem Content="Только КОМПАС (*.cdw, *.spw)"/>
+                                    <ComboBoxItem Content="Только чертежи (*.cdw)"/>
+                                    <ComboBoxItem Content="Только спецификации (*.spw)"/>
+                                    <ComboBoxItem Content="Только готовые PDF (*.pdf)"/>
+                                </ComboBox>
+
+                                <ComboBox x:Name="CmbPdfFormRule"
+                                          Grid.Column="1"
+                                          Header="Штамп для готовых PDF:"
+                                          HorizontalAlignment="Stretch"
+                                          SelectedIndex="0">
+                                    <ComboBoxItem Content="Авто (СП -> Форма 2, иначе 1)"/>
+                                    <ComboBoxItem Content="Всегда Форма 1 (чертежи)"/>
+                                    <ComboBoxItem Content="Всегда Форма 2 (спецификации)"/>
+                                </ComboBox>
+                            </Grid>
+
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <ComboBox x:Name="CmbPdfColorMode"
+                                          Header="Цветность экспорта (Pdf2d):"
+                                          HorizontalAlignment="Stretch"
+                                          SelectedIndex="0">
+                                    <ComboBoxItem Content="Чёрно-белый (ЕСКД)"/>
+                                    <ComboBoxItem Content="Цветной (как в документе)"/>
+                                    <ComboBoxItem Content="Оттенки серого"/>
+                                </ComboBox>
+
+                                <ComboBox x:Name="CmbPdfDpi"
+                                          Grid.Column="1"
+                                          Header="Разрешение PDF (DPI):"
+                                          HorizontalAlignment="Stretch"
+                                          SelectedIndex="1">
+                                    <ComboBoxItem Content="150 DPI (компактный)" Tag="150"/>
+                                    <ComboBoxItem Content="300 DPI (стандарт)" Tag="300"/>
+                                    <ComboBoxItem Content="600 DPI (высокое)" Tag="600"/>
+                                    <ComboBoxItem Content="1200 DPI (максимальное)" Tag="1200"/>
+                                </ComboBox>
+                            </Grid>
+
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <CheckBox x:Name="ChkSubfolders"
+                                          Content="Включая подпапки"
+                                          Checked="ChkSubfolders_Toggled"
+                                          Unchecked="ChkSubfolders_Toggled"/>
+                                <CheckBox x:Name="ChkNotifications"
+                                          Grid.Column="1"
+                                          Content="Уведомления Windows"
+                                          IsChecked="True"
+                                          Checked="ChkNotifications_Toggled"
+                                          Unchecked="ChkNotifications_Toggled"/>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <ProgressRing x:Name="RingScanning" Width="16" Height="16" IsActive="False" Visibility="Collapsed"/>
+                                <TextBlock x:Name="LblFoundFilesCount"
+                                           Text="Найдено файлов: 0"
+                                           FontWeight="SemiBold"
+                                           Foreground="{ThemeResource FoundCountBrush}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Ход выполнения -->
+                    <Border Grid.Row="1"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,10">
+                        <StackPanel Spacing="5">
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblCurrentFile"
+                                           Text="Текущий файл: Ожидание запуска..."
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="LblTimer"
+                                           Grid.Column="1"
+                                           Text="Время: 00:00:00"
+                                           FontWeight="SemiBold"/>
+                            </Grid>
+                            <ProgressBar x:Name="PbProgress" Minimum="0" Maximum="100" Value="0"/>
+                            <TextBlock x:Name="LblProgressCounter"
+                                       Text="Обработано файлов: 0 из 0"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Виртуализированный журнал событий -->
+                    <Border Grid.Row="2"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,10">
+                        <Grid RowSpacing="6">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Журнал маркировки"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           VerticalAlignment="Center"/>
+                                <Button x:Name="BtnCopyLog"
+                                        Grid.Column="1"
+                                        Content="Копировать"
+                                        Padding="10,4"
+                                        FontSize="12"
+                                        Click="BtnCopyLog_Click"/>
+                            </Grid>
+
+                            <Border Grid.Row="1"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="4">
+                                <ListView x:Name="LstLog"
+                                          ItemsSource="{x:Bind LogEntries}"
+                                          SelectionMode="None"
+                                          IsItemClickEnabled="False"
+                                          Padding="6,4">
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem">
+                                            <Setter Property="MinHeight" Value="20"/>
+                                            <Setter Property="Padding" Value="4,1"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="models:LogEntry">
+                                            <Grid>
+                                                <TextBlock Text="{x:Bind FormattedLine}"
+                                                           Visibility="{x:Bind InfoVisibility}"
+                                                           FontFamily="Consolas" FontSize="11.5"
+                                                           TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                                           Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="{x:Bind FormattedLine}"
+                                                           Visibility="{x:Bind SuccessVisibility}"
+                                                           FontFamily="Consolas" FontSize="11.5"
+                                                           TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                                           Foreground="{ThemeResource LogSuccessBrush}"/>
+                                                <TextBlock Text="{x:Bind FormattedLine}"
+                                                           Visibility="{x:Bind WarningVisibility}"
+                                                           FontFamily="Consolas" FontSize="11.5"
+                                                           TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                                           Foreground="{ThemeResource LogWarningBrush}"/>
+                                                <TextBlock Text="{x:Bind FormattedLine}"
+                                                           Visibility="{x:Bind ErrorVisibility}"
+                                                           FontFamily="Consolas" FontSize="11.5"
+                                                           TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                                           Foreground="{ThemeResource LogErrorBrush}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- Нижняя панель кнопок -->
+            <Grid Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="BtnAbout"
+                        Grid.Column="0"
+                        Content="О программе..."
+                        Width="136"
+                        Click="BtnAbout_Click"/>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
+                    <Button x:Name="BtnStart"
+                            Content="Экспортировать и подписать"
+                            MinWidth="200"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Click="BtnStart_Click"/>
+                    <Button x:Name="BtnCancel"
+                            Content="Отмена"
+                            Width="110"
+                            IsEnabled="False"
+                            Click="BtnCancel_Click"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- Верхняя 1px граница в цвет темы для Windows 10 -->
+        <Border x:Name="Win10TopBorder"
+                Grid.Row="0"
+                Height="1"
+                VerticalAlignment="Top"
+                HorizontalAlignment="Stretch"
+                Background="{ThemeResource WindowTopBorderBrush}"
+                IsHitTestVisible="False"
+                Visibility="Collapsed"/>
+    </Grid>
+</Window>

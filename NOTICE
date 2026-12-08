@@ -1,0 +1,21 @@
+KompasPdfSigner
+Copyright (c) 2026 Пирогов Е.М.
+
+Лицензия PolyForm Noncommercial License 1.0.0 (см. файл LICENSE) распространяется
+исключительно на исходный код и ресурсы проекта KompasPdfSigner.
+
+Сторонние компоненты и зависимости:
+
+1. Interop-библиотеки КОМПАС-3D v23 SDK
+   (KompasAPI7.dll, Kompas6API5.dll, Kompas6Constants.dll)
+   Правообладатель: ООО «АСКОН» (ASCON).
+   Не включены в данный репозиторий и не подпадают под действие лицензии проекта.
+   Использование и распространение регулируются лицензионным соглашением на КОМПАС-3D и SDK АСКОН.
+
+2. Microsoft.WindowsAppSDK (WinUI 3 / Windows App SDK)
+   Правообладатель: Microsoft Corporation.
+   Лицензия: MIT License.
+
+3. PDFsharp (NuGet, v6.2.4)
+   Правообладатель: empira Software GmbH (Cologne, Germany).
+   Лицензия: MIT License (https://docs.pdfsharp.net/General/License.html).

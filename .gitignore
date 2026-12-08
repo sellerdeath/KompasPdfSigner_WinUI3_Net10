@@ -1,0 +1,22 @@
+## Visual Studio / .NET
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+## Проприетарные Interop-библиотеки КОМПАС-3D SDK (ООО «АСКОН»)
+KompasPdfSigner/Libs/*.dll
+!KompasPdfSigner/Libs/.gitkeep
+!KompasPdfSigner/Libs/README.txt
