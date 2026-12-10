@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-echo Публикация KompasPdfSigner 1.0.6 (WinUI 3 + .NET 10, автономная папка без прав администратора)...
+echo Публикация KompasPdfSigner 1.0.7 (WinUI 3 + .NET 10, автономная папка без прав администратора)...
 dotnet publish "%~dp0KompasPdfSigner\KompasPdfSigner.csproj" -p:PublishProfile=Folder-SelfContained-x64
 if %ERRORLEVEL% neq 0 (
     echo.

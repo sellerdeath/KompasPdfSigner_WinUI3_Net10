@@ -3,6 +3,9 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
 using KompasPdfSigner.Models;
 using PdfSharp.Drawing;
 using PdfSharp.Fonts;
@@ -303,7 +306,7 @@ namespace KompasPdfSigner.Services
             if (string.IsNullOrEmpty(imgPath) || !File.Exists(imgPath))
                 return false;
 
-            using XImage img = XImage.FromFile(imgPath);
+            using XImage img = LoadCompatibleXImage(imgPath);
             if (img.PixelWidth <= 0 || img.PixelHeight <= 0)
                 return false;
 
@@ -327,6 +330,45 @@ namespace KompasPdfSigner.Services
             gfx.DrawImage(img, drawXMm * MmToPt, drawYMm * MmToPt, drawWMm * MmToPt, drawHMm * MmToPt);
 
             return true;
+        }
+
+
+        /// <summary>
+        /// Загружает изображение для PDFsharp с автоматическим фолбэком через встроенный в Windows WIC-декодер
+        /// (поддерживает CMYK JPG, WebP с расширением .jpg, 16-bit PNG, BMP и др., преобразуя их в 32-битный PNG в памяти).
+        /// </summary>
+        private static XImage LoadCompatibleXImage(string imagePath)
+        {
+            try
+            {
+                return XImage.FromFile(imagePath);
+            }
+            catch
+            {
+                byte[] srcBytes = File.ReadAllBytes(imagePath);
+                using var inStream = new InMemoryRandomAccessStream();
+                inStream.AsStreamForWrite().Write(srcBytes, 0, srcBytes.Length);
+                inStream.Seek(0);
+
+                BitmapDecoder decoder = BitmapDecoder.CreateAsync(inStream).AsTask().GetAwaiter().GetResult();
+                SoftwareBitmap softBmp = decoder.GetSoftwareBitmapAsync(
+                    BitmapPixelFormat.Bgra8,
+                    BitmapAlphaMode.Premultiplied).AsTask().GetAwaiter().GetResult();
+
+                using (softBmp)
+                {
+                    using var outStream = new InMemoryRandomAccessStream();
+                    BitmapEncoder encoder = BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, outStream).AsTask().GetAwaiter().GetResult();
+                    encoder.SetSoftwareBitmap(softBmp);
+                    encoder.FlushAsync().AsTask().GetAwaiter().GetResult();
+
+                    outStream.Seek(0);
+                    var ms = new MemoryStream();
+                    outStream.AsStreamForRead().CopyTo(ms);
+                    ms.Position = 0;
+                    return XImage.FromStream(ms);
+                }
+            }
         }
 
         private static void DrawWhiteoutCell(
@@ -397,7 +439,7 @@ namespace KompasPdfSigner.Services
             double widthMm,
             double heightMm)
         {
-            using XImage img = XImage.FromFile(pngPath);
+            using XImage img = LoadCompatibleXImage(pngPath);
             if (img.PixelWidth <= 0 || img.PixelHeight <= 0)
                 return;
 

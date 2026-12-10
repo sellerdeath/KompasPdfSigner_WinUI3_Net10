@@ -19,8 +19,11 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
+using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Graphics;
+using Windows.Graphics.Imaging;
 using Windows.Storage.Pickers;
+using Windows.Storage.Streams;
 using WinRT.Interop;
 
 namespace KompasPdfSigner
@@ -240,19 +243,42 @@ namespace KompasPdfSigner
             TopLeftPreviewBorder.Opacity = enabled ? 1.0 : 0.45;
         }
 
-        private void UpdateTopLeftPreview(string imagePath)
+        private async void UpdateTopLeftPreview(string imagePath)
         {
             TxtTopLeftImagePath.Text = imagePath ?? string.Empty;
             if (!string.IsNullOrWhiteSpace(imagePath) && File.Exists(imagePath))
             {
                 try
                 {
-                    var bmp = new BitmapImage();
-                    bmp.UriSource = new Uri(imagePath);
-                    ImgTopLeftPreview.Source = bmp;
-                    return;
+                    byte[] bytes = await File.ReadAllBytesAsync(imagePath);
+                    using var inStream = new InMemoryRandomAccessStream();
+                    await inStream.AsStreamForWrite().WriteAsync(bytes, 0, bytes.Length);
+                    inStream.Seek(0);
+
+                    BitmapDecoder decoder = await BitmapDecoder.CreateAsync(inStream);
+                    SoftwareBitmap softBmp = await decoder.GetSoftwareBitmapAsync(
+                        BitmapPixelFormat.Bgra8,
+                        BitmapAlphaMode.Premultiplied);
+
+                    using (softBmp)
+                    {
+                        var source = new SoftwareBitmapSource();
+                        await source.SetBitmapAsync(softBmp);
+                        ImgTopLeftPreview.Source = source;
+                        return;
+                    }
                 }
-                catch { }
+                catch
+                {
+                    try
+                    {
+                        var bmp = new BitmapImage();
+                        bmp.UriSource = new Uri(imagePath);
+                        ImgTopLeftPreview.Source = bmp;
+                        return;
+                    }
+                    catch { }
+                }
             }
             ImgTopLeftPreview.Source = null;
         }
@@ -1611,7 +1637,7 @@ namespace KompasPdfSigner
         private async Task ShowAboutDialogAsync()
         {
             var asm = Assembly.GetExecutingAssembly();
-            string version = asm.GetName().Version?.ToString(3) ?? "1.0.6";
+            string version = asm.GetName().Version?.ToString(3) ?? "1.0.7";
             string author = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "Author")?.Value ?? "Пирогов Е.М.";
             string copyright = asm.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? $"Copyright © 2026 {author}";
             string license = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "License")?.Value ?? "PolyForm Noncommercial 1.0.0";
