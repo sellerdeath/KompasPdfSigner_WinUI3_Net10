@@ -134,14 +134,14 @@ namespace KompasPdfSigner
                 }).ToList();
 
             string logPath = Path.Combine(outFolder, $"signing_{DateTime.Now:yyyyMMdd_HHmm}.log");
+            var usedTargetPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             using var kompasExporter = new KompasPdfExporterService();
 
             foreach (string file in files)
             {
                 var started = DateTime.Now;
                 string ext = Path.GetExtension(file).ToLowerInvariant();
-                string rel = Path.GetRelativePath(sourceFolder, file);
-                string targetPdf = Path.ChangeExtension(Path.Combine(outFolder, rel), ".pdf");
+                string targetPdf = PdfStampSignerService.BuildUniqueOutputPdfPath(sourceFolder, outFolder, file, usedTargetPaths);
                 var res = new SignFileResult
                 {
                     SourcePath = file,

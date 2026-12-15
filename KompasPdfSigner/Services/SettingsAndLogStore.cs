@@ -53,8 +53,14 @@ namespace KompasPdfSigner.Services
             try
             {
                 string formLabel = r.AppliedForm == StampFormType.Form2Specification ? "Форма 2 (СП)" : "Форма 1 (Чертёж)";
+                string outPdfName = string.IsNullOrWhiteSpace(r.OutputPdfPath) ? string.Empty : Path.GetFileName(r.OutputPdfPath);
+                string pdfInfo = !string.IsNullOrEmpty(outPdfName) &&
+                                 !string.Equals(outPdfName, Path.ChangeExtension(r.SourceFileName, ".pdf"), StringComparison.OrdinalIgnoreCase)
+                    ? $" | PDF: {outPdfName}"
+                    : string.Empty;
+
                 string status = r.IsSuccess
-                    ? $"OK | {r.DocumentKind} | {formLabel} | Лист: {r.SheetSizeInfo} | Строк: {r.FilledRowsCount}, Подписей: {r.SignaturesPlaced}"
+                    ? $"OK{pdfInfo} | {r.DocumentKind} | {formLabel} | Лист: {r.SheetSizeInfo} | Строк: {r.FilledRowsCount}, Подписей: {r.SignaturesPlaced}"
                     : $"ОШИБКА | {r.ErrorMessage}";
 
                 string line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {r.SourceFileName} | {r.ProcessingTime.TotalSeconds:0.00} сек | {status}";

@@ -62,6 +62,70 @@ namespace KompasPdfSigner.Services
             }
         }
 
+        /// <summary>
+        /// Формирует уникальный путь выходного PDF, исключая перезапись при совпадении имён
+        /// чертежа (*.cdw), спецификации (*.spw) и готового PDF (*.pdf) в одной папке.
+        /// </summary>
+        public static string BuildUniqueOutputPdfPath(
+            string sourceFolder,
+            string outFolder,
+            string sourceFile,
+            ISet<string> usedTargetPaths)
+        {
+            string relPath = Path.GetRelativePath(sourceFolder, sourceFile);
+            string relDir = Path.GetDirectoryName(relPath) ?? string.Empty;
+            string targetDir = string.IsNullOrEmpty(relDir) ? outFolder : Path.Combine(outFolder, relDir);
+
+            string baseName = Path.GetFileNameWithoutExtension(sourceFile);
+            string ext = Path.GetExtension(sourceFile).ToLowerInvariant();
+
+            string sourceDir = Path.GetDirectoryName(sourceFile) ?? sourceFolder;
+            bool hasSiblingWithSameBaseName = false;
+            try
+            {
+                if (Directory.Exists(sourceDir))
+                {
+                    foreach (string sibling in Directory.EnumerateFiles(sourceDir))
+                    {
+                        if (string.Equals(sibling, sourceFile, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        string sibExt = Path.GetExtension(sibling).ToLowerInvariant();
+                        if (sibExt != ".cdw" && sibExt != ".spw" && sibExt != ".pdf")
+                            continue;
+
+                        if (string.Equals(Path.GetFileNameWithoutExtension(sibling), baseName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasSiblingWithSameBaseName = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            string candidateName = baseName;
+            if (hasSiblingWithSameBaseName)
+            {
+                candidateName = ext switch
+                {
+                    ".spw" => baseName.EndsWith(" СП", StringComparison.OrdinalIgnoreCase) ? $"{baseName} (СП)" : $"{baseName} СП",
+                    ".cdw" => $"{baseName} (Чертёж)",
+                    _ => $"{baseName} (PDF)"
+                };
+            }
+
+            string candidatePath = Path.Combine(targetDir, candidateName + ".pdf");
+            int counter = 2;
+            while (usedTargetPaths != null && !usedTargetPaths.Add(candidatePath))
+            {
+                candidatePath = Path.Combine(targetDir, $"{candidateName} ({counter}).pdf");
+                counter++;
+            }
+
+            return candidatePath;
+        }
+
         public static StampFormType ResolveFormForExistingPdf(string pdfPath, int pdfFormRuleIndex)
         {
             if (pdfFormRuleIndex == 1)

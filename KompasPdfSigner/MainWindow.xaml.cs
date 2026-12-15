@@ -1214,6 +1214,8 @@ namespace KompasPdfSigner
 
             try
             {
+                var usedTargetPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
                 await RunOnStaThreadAsync(() =>
                 {
                     using var kompasExporter = needsKompas ? new KompasPdfExporterService() : null;
@@ -1229,8 +1231,7 @@ namespace KompasPdfSigner
                         string ext = Path.GetExtension(file).ToLowerInvariant();
                         _currentFileDisplay = fileName;
 
-                        string relPath = Path.GetRelativePath(sourceFolder, file);
-                        string targetPdfPath = Path.ChangeExtension(Path.Combine(outFolder, relPath), ".pdf");
+                        string targetPdfPath = PdfStampSignerService.BuildUniqueOutputPdfPath(sourceFolder, outFolder, file, usedTargetPaths);
 
                         var rec = new SignFileResult
                         {
@@ -1268,7 +1269,11 @@ namespace KompasPdfSigner
                             Interlocked.Add(ref _totalSignaturesCount, rec.SignaturesPlaced);
 
                             string formShort = rec.AppliedForm == StampFormType.Form2Specification ? "Форма 2" : "Форма 1";
-                            EnqueueLog($"[OK] {fileName} ({rec.DocumentKind}, {formShort}, {rec.SheetSizeInfo}) -> строк: {rec.FilledRowsCount}, подписей: {rec.SignaturesPlaced}", LogSeverity.Success);
+                            string outPdfName = Path.GetFileName(targetPdfPath);
+                            string renamedNote = string.Equals(outPdfName, Path.ChangeExtension(fileName, ".pdf"), StringComparison.OrdinalIgnoreCase)
+                                ? string.Empty
+                                : $" => {outPdfName}";
+                            EnqueueLog($"[OK] {fileName}{renamedNote} ({rec.DocumentKind}, {formShort}, {rec.SheetSizeInfo}) -> строк: {rec.FilledRowsCount}, подписей: {rec.SignaturesPlaced}", LogSeverity.Success);
                         }
                         catch (Exception fileEx)
                         {
@@ -1637,7 +1642,7 @@ namespace KompasPdfSigner
         private async Task ShowAboutDialogAsync()
         {
             var asm = Assembly.GetExecutingAssembly();
-            string version = asm.GetName().Version?.ToString(3) ?? "1.0.7";
+            string version = asm.GetName().Version?.ToString(3) ?? "1.0.8";
             string author = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "Author")?.Value ?? "Пирогов Е.М.";
             string copyright = asm.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? $"Copyright © 2026 {author}";
             string license = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "License")?.Value ?? "PolyForm Noncommercial 1.0.0";
