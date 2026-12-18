@@ -14,8 +14,8 @@ namespace KompasPdfSigner.Services
 {
     /// <summary>
     /// Фоновый экспорт чертежей (*.cdw) и спецификаций (*.spw) КОМПАС-3D v23 в PDF.
-    /// Использует штатный конвертер Pdf2d.dll с подавлением диалогов («Не найден файл модели»)
-    /// и строгой валидацией заголовка %PDF- и маркера %%EOF, чтобы в PDFsharp никогда не попадали битые файлы.
+    /// Всегда запускает отдельный изолированный скрытый экземпляр КОМПАС-3D (не подключается
+    /// к открытому рабочему окну пользователя, не сбивает активную вкладку и не экспортирует 3D-модели).
     /// Исходные файлы открываются строго в режиме ReadOnly = true и не изменяются.
     /// </summary>
     public sealed class KompasPdfExporterService : IDisposable
@@ -25,7 +25,6 @@ namespace KompasPdfSigner.Services
 
         private KompasObject _kompas5;
         private IApplication _app;
-        private bool _createdByUs;
 
         public void EnsureConnected()
         {
@@ -43,39 +42,26 @@ namespace KompasPdfSigner.Services
                 }
             }
 
-            _kompas5 = TryGetActiveObject("KOMPAS.Application.5") as KompasObject;
-            if (_kompas5 != null)
+            // Всегда создаём новый изолированный фоновый экземпляр КОМПАС-3D.
+            // Activator.CreateInstance для KOMPAS.Application.5 запускает отдельный процесс KOMPAS.exe
+            // без вмешательства в уже открытое окно пользователя и без расхода дополнительной сетевой лицензии на том же ПК.
+            Type t5 = Type.GetTypeFromProgID("KOMPAS.Application.5");
+            if (t5 != null)
             {
-                _app = _kompas5.ksGetApplication7() as IApplication;
-                _createdByUs = false;
+                _kompas5 = (KompasObject)Activator.CreateInstance(t5);
+                _app = (IApplication)_kompas5.ksGetApplication7();
+            }
+            else
+            {
+                Type t7 = Type.GetTypeFromProgID("KOMPAS.Application.7")
+                    ?? throw new InvalidOperationException("КОМПАС-3D v23 не установлен или не зарегистрирован в системе.");
+                _app = (IApplication)Activator.CreateInstance(t7);
             }
 
             if (_app == null)
-            {
-                _app = TryGetActiveObject("KOMPAS.Application.7") as IApplication;
-                if (_app != null)
-                    _createdByUs = false;
-            }
+                throw new InvalidOperationException("Не удалось инициализировать фоновый экземпляр КОМПАС-3D v23.");
 
-            if (_app == null)
-            {
-                Type t5 = Type.GetTypeFromProgID("KOMPAS.Application.5");
-                if (t5 != null)
-                {
-                    _kompas5 = (KompasObject)Activator.CreateInstance(t5);
-                    _app = (IApplication)_kompas5.ksGetApplication7();
-                }
-                else
-                {
-                    Type t7 = Type.GetTypeFromProgID("KOMPAS.Application.7")
-                        ?? throw new InvalidOperationException("КОМПАС-3D v23 не установлен или не зарегистрирован в системе.");
-                    _app = (IApplication)Activator.CreateInstance(t7);
-                }
-
-                _app.Visible = false;
-                _createdByUs = true;
-            }
-
+            _app.Visible = false;
             EnforceSilentMode();
         }
 
@@ -119,31 +105,36 @@ namespace KompasPdfSigner.Services
             {
                 EnforceSilentMode();
 
-                // 1. Открываем документ в режиме ReadOnly (без 3D-модели диалог «Не найден файл модели» пропускается)
+                // 1. Открываем документ в нашем изолированном фоновом экземпляре КОМПАС-3D (ReadOnly = true)
                 doc = _app.Documents.Open(sourcePath, Visible: false, ReadOnly: true);
                 if (doc == null)
                     throw new InvalidOperationException("КОМПАС-3D не смог открыть документ (файл повреждён, занят или от более новой версии).");
 
                 detectedForm = DetectStampFormFromDocument(doc, isSpecExt);
 
-                // Делаем документ активным для конвертации без повторного открытия с диска
+                // Делаем документ активным в нашем фоновом экземпляре
                 try { doc.Active = true; } catch { }
 
-                // Способ 1 (основной): штатный конвертер Pdf2d.dll по уже открытому активному документу ("")
-                // Не переоткрывает файл с диска и не вызывает повторный поиск отсутствующей 3D-модели.
-                EnforceSilentMode();
-                if (TryExportViaPdf2dConverter(string.Empty, targetPdfPath, exportOptions) && WaitForValidPdf(targetPdfPath))
+                // Способ 1 (основной): штатный конвертер Pdf2d.dll по уже открытому активному 2D-документу ("")
+                // Вызываем только если подтверждено, что активен именно наш целевой 2D-документ.
+                if (IsTarget2DDocumentActive(sourcePath))
                 {
-                    return detectedForm;
+                    EnforceSilentMode();
+                    if (TryExportViaPdf2dConverter(string.Empty, targetPdfPath, exportOptions) &&
+                        WaitForValidPdf(targetPdfPath, reject3DPdf: true))
+                    {
+                        return detectedForm;
+                    }
                 }
 
                 // Закрываем документ перед попыткой конвертации по пути файла, чтобы снять блокировку файла
                 CloseAndReleaseDocument(ref doc);
                 TryDeleteFile(targetPdfPath);
 
-                // Способ 2 (резервный): штатный конвертер Pdf2d.dll напрямую по пути файла
+                // Способ 2 (резервный): штатный конвертер Pdf2d.dll напрямую по явному пути файла
                 EnforceSilentMode();
-                if (TryExportViaPdf2dConverter(sourcePath, targetPdfPath, exportOptions) && WaitForValidPdf(targetPdfPath))
+                if (TryExportViaPdf2dConverter(sourcePath, targetPdfPath, exportOptions) &&
+                    WaitForValidPdf(targetPdfPath, reject3DPdf: true))
                 {
                     return detectedForm;
                 }
@@ -157,7 +148,7 @@ namespace KompasPdfSigner.Services
                     try { doc.Active = true; } catch { }
                     try { doc.SaveAs(targetPdfPath); } catch { }
 
-                    if (WaitForValidPdf(targetPdfPath))
+                    if (WaitForValidPdf(targetPdfPath, reject3DPdf: true))
                     {
                         return detectedForm;
                     }
@@ -165,7 +156,7 @@ namespace KompasPdfSigner.Services
 
                 string diag = DescribeInvalidPdfDiagnostic(targetPdfPath);
                 TryDeleteFile(targetPdfPath);
-                throw new IOException($"КОМПАС-3D не сформировал корректный PDF ({diag}). Проверьте наличие Pdf2d.dll в папке Bin КОМПАС-3D.");
+                throw new IOException($"КОМПАС-3D не сформировал корректный 2D PDF ({diag}). Проверьте наличие Pdf2d.dll в папке Bin КОМПАС-3D.");
             }
             catch (COMException comEx)
             {
@@ -177,6 +168,40 @@ namespace KompasPdfSigner.Services
             finally
             {
                 CloseAndReleaseDocument(ref doc);
+            }
+        }
+
+        private bool IsTarget2DDocumentActive(string expectedSourcePath)
+        {
+            IKompasDocument active = null;
+            try
+            {
+                active = _app?.ActiveDocument;
+                if (active == null)
+                    return false;
+
+                // 1 = Чертёж (ksDocumentDrawing), 2 = Фрагмент, 3 = Спецификация (ksDocumentSpecification).
+                // 4 = Деталь (.m3d), 5 = Сборка (.a3d) — строго отсекаем.
+                int docType = (int)active.DocumentType;
+                if (docType != 1 && docType != 2 && docType != 3)
+                    return false;
+
+                string activePath = active.PathName;
+                if (string.IsNullOrWhiteSpace(activePath))
+                    return false;
+
+                return string.Equals(
+                    Path.GetFullPath(activePath),
+                    Path.GetFullPath(expectedSourcePath),
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                ReleaseCom(active);
             }
         }
 
@@ -220,9 +245,6 @@ namespace KompasPdfSigner.Services
         {
             try
             {
-                if (_kompas5 == null)
-                    _kompas5 = TryGetActiveObject("KOMPAS.Application.5") as KompasObject;
-
                 if (_kompas5 != null)
                 {
                     string binDir = _kompas5.ksSystemPath(SptBinFile);
@@ -339,14 +361,14 @@ namespace KompasPdfSigner.Services
         }
 
         /// <summary>
-        /// Проверяет, что файл действительно является завершённым PDF (начинается с %PDF- и содержит %%EOF в конце).
-        /// Исключает передачу в PDFsharp нативных файлов .cdw/.spw с расширением .pdf или недозаписанных файлов.
+        /// Проверяет, что файл является завершённым 2D PDF (начинается с %PDF-, содержит %%EOF
+        /// и при reject3DPdf = true не содержит 3D-аннотаций /Subtype /3D, /U3D, /PRC).
         /// </summary>
-        private static bool WaitForValidPdf(string path)
+        private static bool WaitForValidPdf(string path, bool reject3DPdf = true)
         {
             for (int attempt = 0; attempt < 15; attempt++)
             {
-                if (IsValidPdfFile(path))
+                if (IsValidPdfFile(path, reject3DPdf))
                     return true;
 
                 if (attempt == 0 && !File.Exists(path))
@@ -355,10 +377,10 @@ namespace KompasPdfSigner.Services
                 System.Threading.Thread.Sleep(100);
             }
 
-            return IsValidPdfFile(path);
+            return IsValidPdfFile(path, reject3DPdf);
         }
 
-        private static bool IsValidPdfFile(string path)
+        private static bool IsValidPdfFile(string path, bool reject3DPdf)
         {
             try
             {
@@ -382,12 +404,44 @@ namespace KompasPdfSigner.Services
                 byte[] tail = new byte[tailLen];
                 int read = fs.Read(tail, 0, tailLen);
                 string tailText = Encoding.ASCII.GetString(tail, 0, read);
-                return tailText.Contains("%%EOF", StringComparison.Ordinal);
+                if (!tailText.Contains("%%EOF", StringComparison.Ordinal))
+                    return false;
+
+                if (reject3DPdf && Contains3DPdfAnnotation(fs))
+                    return false;
+
+                return true;
             }
             catch
             {
                 return false;
             }
+        }
+
+        private static bool Contains3DPdfAnnotation(FileStream fs)
+        {
+            try
+            {
+                fs.Seek(0, SeekOrigin.Begin);
+                byte[] buf = new byte[65536];
+                string carry = string.Empty;
+                int bytesRead;
+                while ((bytesRead = fs.Read(buf, 0, buf.Length)) > 0)
+                {
+                    string chunk = carry + Encoding.Latin1.GetString(buf, 0, bytesRead);
+                    if (chunk.Contains("/Subtype /3D", StringComparison.Ordinal) ||
+                        chunk.Contains("/Subtype/3D", StringComparison.Ordinal) ||
+                        chunk.Contains("/U3D", StringComparison.Ordinal) ||
+                        chunk.Contains("/PRC", StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                    carry = chunk.Length > 32 ? chunk.Substring(chunk.Length - 32) : chunk;
+                }
+            }
+            catch { }
+
+            return false;
         }
 
         private static string DescribeInvalidPdfDiagnostic(string path)
@@ -405,6 +459,11 @@ namespace KompasPdfSigner.Services
                 using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 {
                     fs.Read(head, 0, head.Length);
+                    if (head.Length >= 5 && head[0] == 0x25 && head[1] == 0x50 && head[2] == 0x44 && head[3] == 0x46 && head[4] == 0x2D)
+                    {
+                        if (Contains3DPdfAnnotation(fs))
+                            return $"сформирован 3D PDF вместо 2D-документа ({fi.Length} байт)";
+                    }
                 }
 
                 if (head.Length >= 2 && head[0] == 0x50 && head[1] == 0x4B)
@@ -433,26 +492,6 @@ namespace KompasPdfSigner.Services
             catch { }
         }
 
-        private static object TryGetActiveObject(string progId)
-        {
-            try
-            {
-                if (CLSIDFromProgIDEx(progId, out Guid clsid) < 0)
-                    return null;
-                return GetActiveObject(ref clsid, IntPtr.Zero, out object obj) >= 0 ? obj : null;
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        [DllImport("ole32.dll", CharSet = CharSet.Unicode)]
-        private static extern int CLSIDFromProgIDEx(string lpszProgID, out Guid lpclsid);
-
-        [DllImport("oleaut32.dll")]
-        private static extern int GetActiveObject(ref Guid rclsid, IntPtr pvReserved, [MarshalAs(UnmanagedType.IUnknown)] out object ppunk);
-
         private void ResetComReferences()
         {
             ReleaseCom(_app);
@@ -475,9 +514,9 @@ namespace KompasPdfSigner.Services
             {
                 try
                 {
-                    _app.HideMessage = ksHideMessageEnum.ksShowMessage;
-                    if (_createdByUs)
-                        _app.Quit();
+                    // Сохраняем тихий режим при выходе, чтобы фоновый процесс КОМПАС-3D гарантированно закрылся без диалогов
+                    _app.HideMessage = ksHideMessageEnum.ksHideMessageNo;
+                    _app.Quit();
                 }
                 catch { }
             }
